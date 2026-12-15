@@ -35,6 +35,8 @@ final class ConfigManager {
     }
     private String defaultMessage(String key) {
         return switch (key) {
+            case "reply-usage" -> "<yellow>Использование: /r <сообщение>";
+            case "reply-unavailable" -> "<red>Некому ответить. Тебе ещё не писали или собеседник вышел из сети.";
             case "private-usage" -> "<#A8E6CF>✦ OVENQUILL <gray>| <yellow>Использование: /msg <игрок> <сообщение>";
             case "private-player-only" -> "<red>Эта команда доступна только игрокам.";
             case "private-not-found" -> "<#A8E6CF>✦ OVENQUILL <gray>| <red>Игрок {player} не найден в сети.";
