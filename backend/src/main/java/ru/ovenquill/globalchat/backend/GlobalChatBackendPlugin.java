@@ -12,6 +12,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.ovenquill.globalchat.protocol.SignedPayload;
 import java.util.UUID;
+import org.bukkit.Statistic;
+import org.bukkit.event.player.PlayerJoinEvent;
+import ru.ovenquill.globalchat.protocol.ChatFrame;
+import ru.ovenquill.globalchat.protocol.ChatName;
 
 public final class GlobalChatBackendPlugin extends JavaPlugin implements Listener {
     private static final String CHANNEL="ovenquill:globalchat";
@@ -24,6 +28,9 @@ public final class GlobalChatBackendPlugin extends JavaPlugin implements Listene
         if (!reloadSettings()) { getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getMessenger().registerOutgoingPluginChannel(this,CHANNEL);
         getServer().getPluginManager().registerEvents(this,this);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            for (Player p : getServer().getOnlinePlayers()) syncTime(p);
+        }, 1200L, 1200L);
         getLogger().info("OVENQUILL Chat enabled: global bridge=" + settings.bridgeReady() + ", local chat=" + settings.localEnabled() + ", radius=" + settings.localRadius());
     }
 
@@ -40,6 +47,24 @@ public final class GlobalChatBackendPlugin extends JavaPlugin implements Listene
         }
     }
 
+    @EventHandler public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        getServer().getScheduler().runTaskLater(this, () -> syncTime(player), 10L);
+    }
+
+    private int ticks(Player player) {
+        try {
+            return Math.max(-1, player.getStatistic(Statistic.PLAY_ONE_MINUTE));
+        } catch (RuntimeException ex) {
+            if (settings.debug()) getLogger().warning("Play time unavailable for " + player.getName());
+            return -1;
+        }
+    }
+
+    private void syncTime(Player player) {
+        if (player.isOnline() && settings.bridgeReady()) forwardGlobal(player.getUniqueId(), settings, "");
+    }
+
     private void forwardGlobal(UUID senderId, BackendSettings current, String raw) {
         Player player=getServer().getPlayer(senderId); if(player==null || !player.isOnline()) return;
         if(!current.bridgeReady()){
@@ -47,19 +72,19 @@ public final class GlobalChatBackendPlugin extends JavaPlugin implements Listene
             getLogger().warning("Blocked global message because backend bridge is not configured"); return;
         }
         try {
-            byte[] packet=SignedPayload.create(player.getUniqueId(),raw,current.secret(),System.currentTimeMillis(),UUID.randomUUID()).encode();
+            byte[] packet=SignedPayload.create(player.getUniqueId(),new ChatFrame(ticks(player), raw).encode(),current.secret(),System.currentTimeMillis(),UUID.randomUUID()).encode();
             player.sendPluginMessage(this,CHANNEL,packet);
-            if(current.debug()) getLogger().info("Forwarded global chat packet for "+player.getName());
+            if(current.debug() && !raw.isEmpty()) getLogger().info("Forwarded global chat packet for "+player.getName());
         } catch(Exception e){
             getLogger().log(java.util.logging.Level.SEVERE,"Unable to forward global chat",e);
-            player.sendMessage(Component.text("✦ OVENQUILL | Ошибка отправки глобального сообщения."));
+            if (!raw.isEmpty()) player.sendMessage(Component.text("✦ OVENQUILL | Ошибка отправки глобального сообщения."));
         }
     }
 
     private void broadcastLocal(UUID senderId, BackendSettings current, Component message) {
         Player sender=getServer().getPlayer(senderId); if(sender==null || !sender.isOnline()) return;
         Location origin=sender.getLocation(); double radiusSquared=current.localRadius()*current.localRadius();
-        Component rendered=localFormatter.format(current,tabNames.coloredUsername(sender),sender.getWorld().getName(),message);
+        Component rendered=localFormatter.format(current,ChatName.decorate(tabNames.coloredUsername(sender), sender.getName(), ticks(sender)),sender.getWorld().getName(),message);
         int recipients=0;
         for(Player recipient:getServer().getOnlinePlayers()){
             if(recipient.getWorld().equals(sender.getWorld()) && recipient.getLocation().distanceSquared(origin)<=radiusSquared){

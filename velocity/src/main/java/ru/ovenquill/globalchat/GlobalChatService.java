@@ -6,8 +6,9 @@ import org.slf4j.Logger;
 import java.util.Objects;
 
 final class GlobalChatService {
-    private final ProxyServer proxy; private final ConfigManager configs; private final ChatFormatter formatter; private final CooldownService cooldown; private final Logger logger; private final TabNameResolver tabNames = new TabNameResolver();
-    GlobalChatService(ProxyServer proxy, ConfigManager configs, ChatFormatter formatter, CooldownService cooldown, Logger logger) {
+    private final ProxyServer proxy; private final ConfigManager configs; private final ChatFormatter formatter; private final CooldownService cooldown; private final Logger logger; private final TabNameResolver tabNames;
+    GlobalChatService(ProxyServer proxy, ConfigManager configs, ChatFormatter formatter, CooldownService cooldown, Logger logger, TabNameResolver names) {
+        this.tabNames = names;
         this.proxy=proxy; this.configs=configs; this.formatter=formatter; this.cooldown=cooldown; this.logger=logger;
     }
     void accept(Player player, String raw) {

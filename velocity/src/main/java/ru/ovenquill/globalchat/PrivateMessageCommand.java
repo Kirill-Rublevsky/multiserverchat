@@ -9,8 +9,8 @@ import java.util.Locale;
 final class PrivateMessageCommand implements SimpleCommand {
     private final GlobalChatPlugin plugin;
     private final ChatFormatter formatter = new ChatFormatter();
-    private final TabNameResolver tabNames = new TabNameResolver();
-    PrivateMessageCommand(GlobalChatPlugin plugin) { this.plugin = plugin; }
+    private final TabNameResolver tabNames;
+    PrivateMessageCommand(GlobalChatPlugin plugin) { this.plugin = plugin; this.tabNames = plugin.names(); }
 
     @Override public void execute(Invocation invocation) {
         if (!(invocation.source() instanceof Player sender)) {

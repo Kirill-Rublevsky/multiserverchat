@@ -8,6 +8,7 @@ import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import org.slf4j.Logger;
 import ru.ovenquill.globalchat.protocol.SignedPayload;
 import java.util.UUID;
+import ru.ovenquill.globalchat.protocol.ChatFrame;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class BackendMessageListener {
@@ -25,8 +26,10 @@ final class BackendMessageListener {
             if (nonces.putIfAbsent(payload.nonce(), now) != null) { logger.warn("Rejected replayed global chat packet"); return; }
             nonces.entrySet().removeIf(e -> now-e.getValue() > c.packetMaxAgeSeconds()*2000L);
             Player player = plugin.proxy().getPlayer(payload.playerId()).orElse(null);
-            if (player == null || player.getCurrentServer().map(s -> !s.getServerInfo().equals(source.getServerInfo())).orElse(true)) { logger.warn("Rejected player/server mismatch for {}", payload.playerId()); return; }
-            plugin.service().accept(player, payload.message());
+            if (player == null || player.getCurrentServer().orElse(null) != source || !source.getPlayer().getUniqueId().equals(payload.playerId())) { logger.warn("Rejected player/server mismatch for {}", payload.playerId()); return; }
+            ChatFrame frame = ChatFrame.decode(payload.message());
+            plugin.names().update(player, source, frame.ticks());
+            if (!frame.text().isEmpty()) plugin.service().accept(player, frame.text());
         } catch (Exception e) { logger.warn("Rejected malformed global chat packet", e); }
     }
 }
